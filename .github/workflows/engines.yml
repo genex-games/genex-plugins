@@ -1,5 +1,5 @@
 name: Local engines
-# Builds the two engines behind Genex's "On this computer" plugin (stable-diffusion.cpp for
+# Builds the two engines behind Genex's "Local AI" plugin (stable-diffusion.cpp for
 # pictures, trellis.cpp for 3D models) for Mac, Windows and Linux from the commits pinned in
 # engines/build.sh. A pull request only builds and checks them. A maintainer's manual run with
 # "publish" attaches the archives and their pin facts to a GitHub release of this repository,
@@ -95,5 +95,5 @@ jobs:
           cat pins.json
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Local engines $TAG" \
-            --notes "stable-diffusion.cpp and trellis.cpp for Genex's On this computer plugin, built by run $GITHUB_RUN_ID from engines/build.sh. pins.json holds each archive's SHA-256 and sizes." \
+            --notes "stable-diffusion.cpp and trellis.cpp for Genex's Local AI plugin, built by run $GITHUB_RUN_ID from engines/build.sh. pins.json holds each archive's SHA-256 and sizes." \
             ./*.tar.gz ./*.zip pins.json
