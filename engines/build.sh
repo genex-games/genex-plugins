@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds one local generation engine for one computer, for Genex's "Local AI" plugin:
+# Builds one local generation engine for one computer, for Genex's "Local AI game dev tools" plugin:
 #   engines/build.sh <sd|trellis> <darwin-arm64|win32-x64|linux-x64>
 # Writes dist/<engine>-<platform>.<tar.gz|zip>, holding bin/ (the program and its licences), and
 # dist/<engine>-<platform>.json with the facts the plugin's install pin needs. Every program is

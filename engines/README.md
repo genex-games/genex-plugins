@@ -1,6 +1,6 @@
 # Local engines
 
-Genex's bundled "Local AI" plugin makes pictures and 3D models on a person's own
+Genex's bundled "Local AI game dev tools" plugin makes pictures and 3D models on a person's own
 computer with two open-source engines. Neither publishes builds that fit it: stable-diffusion.cpp's
 Mac build runs on the CPU only, and its Linux build needs Ubuntu 24.04 or newer; trellis.cpp has no
 Mac build, saves WebP textures by default and has no `--version`. So this repository builds both.
