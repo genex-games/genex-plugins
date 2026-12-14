@@ -1,0 +1,2 @@
+# Scripts and patches here run in bash and git apply on Windows too: keep them LF there.
+* text eol=lf

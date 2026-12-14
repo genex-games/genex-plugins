@@ -27,6 +27,8 @@ mkdir -p "$root/dist" "$stage"
 fetch() {
   rm -rf "$work"
   git init -q "$work"
+  # Sources and the patch keep their own line endings on Windows too, so the patch applies.
+  git -C "$work" config core.autocrlf false
   if [ -n "${3:-}" ]; then
     git -C "$work" fetch -q --depth 1 "$1" "refs/tags/$3:refs/tags/$3"
     git -C "$work" -c advice.detachedHead=false checkout -q "$3"
@@ -124,7 +126,10 @@ fi
 notices='["bin/LICENSE"'
 [ -f "$stage/LICENSE-ggml" ] && notices+=', "bin/LICENSE-ggml"'
 notices+=']'
-python3 - "$root/dist/$archive" "$root/stage/$name" "$platform" "bin/$program$exe" "$format" "$notices" <<'EOF' >"$root/dist/$name.json"
+# Windows runners name Python "python"; elsewhere it is "python3".
+py=python3
+"$py" -c '' 2>/dev/null || py=python
+"$py" - "$root/dist/$archive" "$root/stage/$name" "$platform" "bin/$program$exe" "$format" "$notices" <<'EOF' >"$root/dist/$name.json"
 import hashlib, json, os, sys
 archive, folder, platform, executable, fmt, notices = sys.argv[1:]
 digest = hashlib.sha256(open(archive, "rb").read()).hexdigest()
