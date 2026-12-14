@@ -9,6 +9,7 @@ set -euo pipefail
 
 engine=${1:?engine: sd or trellis}
 platform=${2:?platform: darwin-arm64, win32-x64 or linux-x64}
+name=$engine-$platform
 
 # The engines' exact sources: the commits measured on a Mac on 2026-12-13.
 SD_REPO=https://github.com/leejet/stable-diffusion.cpp
@@ -20,7 +21,7 @@ TRELLIS_SHA=7c600c64b547fddb989c66df0b1cb045add788ed # main after v0.8.1
 here=$(cd "$(dirname "$0")" && pwd)
 root=$PWD
 work=$root/work/$engine
-stage=$root/stage/$engine-$platform/bin
+stage=$root/stage/$name/bin
 mkdir -p "$root/dist" "$stage"
 
 # fetch <repository> <commit> [tag]: the commit, by its tag when the build reads its version from it.
@@ -97,22 +98,33 @@ cp "$work/LICENSE" "$stage/LICENSE"
 ggml_licence=$(find "$work" -path '*/ggml/LICENSE' -not -path '*/build/*' | head -1)
 [ -n "$ggml_licence" ] && cp "$ggml_licence" "$stage/LICENSE-ggml"
 
-# The program answers its version without a graphics card, as the plugin checks it.
-version=$("$stage/$program$exe" --version 2>&1 | head -5)
-echo "$version"
-case "$version" in *"$expected"*) ;; *) echo "unexpected version output" >&2; exit 1 ;; esac
-
 # Nothing outside the system's own libraries.
 case "$platform" in
   darwin-arm64)
     otool -L "$stage/$program" | tail -n +2 | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/)' && { echo "links a library outside the system" >&2; exit 1; } || true
+    ;;
+  win32-x64)
+    # Windows' own DLLs and the driver's vulkan-1.dll only: no Visual C++ or OpenMP runtime.
+    dumpbin -nologo -dependents "$stage/$program$exe" | tr -d '\r' | grep -iE '\.dll$' | sed 's/^ *//' | tee "$root/stage/$name-dlls.txt"
+    grep -iE '^(vcruntime|msvcp|vcomp|libomp|concrt|ucrtbased)' "$root/stage/$name-dlls.txt" && { echo "links a runtime the person may not have" >&2; exit 1; } || true
     ;;
   linux-x64)
     ldd "$stage/$program" | grep -vE 'linux-vdso|ld-linux|lib(c|m|pthread|dl|rt|vulkan)\.so' && { echo "links a library outside the system" >&2; exit 1; } || true
     ;;
 esac
 
-name=$engine-$platform
+# On Windows the graphics driver puts vulkan-1.dll in System32; the build machine has no driver, so
+# its check borrows the Vulkan SDK's copy. Nothing is packed with the program.
+if [ "$platform" = win32-x64 ] && [ -n "${VULKAN_SDK:-}" ]; then
+  runtime=$(cygpath -u "$VULKAN_SDK")/runtime/x64
+  [ -f "$runtime/vulkan-1.dll" ] && export PATH="$runtime:$PATH"
+fi
+
+# The program answers its version without a graphics card, as the plugin checks it.
+version=$("$stage/$program$exe" --version 2>&1 | head -5) || { echo "$program$exe did not start (exit $?)" >&2; exit 1; }
+echo "$version"
+case "$version" in *"$expected"*) ;; *) echo "unexpected version output" >&2; exit 1 ;; esac
+
 if [ "$platform" = win32-x64 ]; then
   archive=$name.zip
   (cd "$root/stage/$name" && 7z a -tzip -y "$root/dist/$archive" bin >/dev/null)
