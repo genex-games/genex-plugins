@@ -12,16 +12,21 @@ Mac build, saves WebP textures by default and has no `--version`. So this reposi
 
 `build.sh` builds one engine for one computer (`darwin-arm64`, `win32-x64`, `linux-x64`), statically,
 so the program runs from its own folder inside Genex's job sandbox, and checks its version and
-libraries. Each archive holds `bin/` with the program, its licence and ggml's.
+libraries. Each archive holds `bin/` with the program, its licence (`LICENSE`) and
+`THIRD-PARTY-NOTICES.txt`, the licences of every library compiled into it, which
+[`notices.py`](notices.py) collects from the source and which the build refuses to ship without.
 
 The model weights are not built here: the plugin downloads them from Hugging Face at pinned commits,
 with their SHA-256, beside the engine.
 
 ## Releasing
 
-1. Change the commits in `build.sh` in a pull request; the "Local engines" workflow builds all six.
-2. After it merges, run the workflow on `main` with **publish**. It creates the release
-   `engines-<run number>` with the six archives and `pins.json`.
+1. Change the commits in `build.sh` in a pull request (for trellis.cpp also `TRELLIS_VERSION`, the
+   release its `--version` prints), and the libraries in `notices.py` if the engine links new ones.
+   The "Local engines" workflow builds all six.
+2. After it merges, run the workflow on `main` with **publish** (a run on any other branch never
+   releases). It creates the release `engines-<run number>` with the six archives and `pins.json`,
+   as a draft until every file is uploaded.
 3. In genex-desktop, copy each archive's facts from `pins.json` into
    `src/plugins/local-gen/plugin.json` (the runtime's `installs`), with the release asset's URL, and
    test a download on each system before merging.

@@ -73,7 +73,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    # Only what main holds, which a maintainer reviewed, is ever released.
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -93,7 +94,13 @@ jobs:
           cd dist
           jq -s 'map({key: (.file | sub("\\.(tar\\.gz|zip)$"; "")), value: .}) | from_entries' *.json > pins.json
           cat pins.json
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          # A draft until every file is up, so nobody pins a half-uploaded release; a re-run after a
+          # failed upload replaces only its own draft, never a published release.
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
             --title "Local engines $TAG" \
             --notes "stable-diffusion.cpp and trellis.cpp for Genex's Local AI game dev tools plugin, built by run $GITHUB_RUN_ID from engines/build.sh. pins.json holds each archive's SHA-256 and sizes." \
             ./*.tar.gz ./*.zip pins.json
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

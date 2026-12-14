@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds one local generation engine for one computer, for Genex's "Local AI game dev tools" plugin:
 #   engines/build.sh <sd|trellis> <darwin-arm64|win32-x64|linux-x64>
-# Writes dist/<engine>-<platform>.<tar.gz|zip>, holding bin/ (the program and its licences), and
+# Writes dist/<engine>-<platform>.<tar.gz|zip>, holding bin/ (the program, its licence and the
+# licences of every library compiled into it), and
 # dist/<engine>-<platform>.json with the facts the plugin's install pin needs. Every program is
 # linked statically, so it runs from its own folder inside the plugin's sandbox: nothing but the
 # system's own libraries (and the graphics driver's Vulkan loader on Windows and Linux).
@@ -17,12 +18,18 @@ SD_TAG=master-1239-786ac39 # its build prints this tag as its version
 SD_SHA=786ac39b36526c7d1b880b4f5bb316d278dc7b75
 TRELLIS_REPO=https://github.com/pwilkin/trellis.cpp
 TRELLIS_SHA=7c600c64b547fddb989c66df0b1cb045add788ed # main after v0.8.1
+TRELLIS_VERSION=0.8.1 # the release that commit follows; the patched --version prints it
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$PWD
 work=$root/work/$engine
 stage=$root/stage/$name/bin
+rm -rf "$root/stage/$name"
 mkdir -p "$root/dist" "$stage"
+
+# Windows runners name Python "python"; elsewhere it is "python3".
+py=python3
+"$py" -c '' 2>/dev/null || py=python
 
 # fetch <repository> <commit> [tag]: the commit, by its tag when the build reads its version from it.
 fetch() {
@@ -76,18 +83,19 @@ case "$engine" in
     cmake --build "$work/build" --target sd-cli --parallel
     program=sd-cli
     built=$(find "$work/build" -type f -name "sd-cli$exe" | head -1)
-    expected='stable-diffusion.cpp version master-1239-'
+    expected="stable-diffusion.cpp version $SD_TAG"
     ;;
   trellis)
     fetch "$TRELLIS_REPO" "$TRELLIS_SHA"
-    git -C "$work" apply "$here/trellis-cli-version.patch"
+    sed -e "s/@TRELLIS_VERSION@/$TRELLIS_VERSION/" -e "s/@TRELLIS_COMMIT@/${TRELLIS_SHA:0:8}/" \
+      "$here/trellis-cli-version.patch" | git -C "$work" apply -
     [ "$gpu" = vulkan ] && flags+=(-DGGML_VULKAN=ON)
     # PNG textures: game engines import them everywhere; WebP needs an extension many lack.
     cmake -S "$work" -B "$work/build" "${flags[@]}" -DTRELLIS_WEBP=OFF
     cmake --build "$work/build" --target trellis-cli --parallel
     program=trellis-cli
     built=$(find "$work/build" -type f -name "trellis-cli$exe" | head -1)
-    expected='trellis.cpp 0.8.1'
+    expected="trellis.cpp $TRELLIS_VERSION (${TRELLIS_SHA:0:8})"
     ;;
   *) echo "unknown engine $engine" >&2; exit 2 ;;
 esac
@@ -95,8 +103,7 @@ esac
 [ -n "$built" ] || { echo "$program$exe was not built" >&2; exit 1; }
 cp "$built" "$stage/$program$exe"
 cp "$work/LICENSE" "$stage/LICENSE"
-ggml_licence=$(find "$work" -path '*/ggml/LICENSE' -not -path '*/build/*' | head -1)
-[ -n "$ggml_licence" ] && cp "$ggml_licence" "$stage/LICENSE-ggml"
+"$py" "$here/notices.py" "$engine" "$work" "$stage/THIRD-PARTY-NOTICES.txt"
 
 # Nothing outside the system's own libraries.
 case "$platform" in
@@ -135,12 +142,7 @@ else
   format=tar.gz
 fi
 
-notices='["bin/LICENSE"'
-[ -f "$stage/LICENSE-ggml" ] && notices+=', "bin/LICENSE-ggml"'
-notices+=']'
-# Windows runners name Python "python"; elsewhere it is "python3".
-py=python3
-"$py" -c '' 2>/dev/null || py=python
+notices='["bin/LICENSE", "bin/THIRD-PARTY-NOTICES.txt"]'
 "$py" - "$root/dist/$archive" "$root/stage/$name" "$platform" "bin/$program$exe" "$format" "$notices" <<'EOF' >"$root/dist/$name.json"
 import hashlib, json, os, sys
 archive, folder, platform, executable, fmt, notices = sys.argv[1:]

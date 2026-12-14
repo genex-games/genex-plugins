@@ -16,7 +16,7 @@ index 57ad391..c242652 100644
  int main(int argc, char** argv) {
 +    // Genex build: the version its plugin checks before running this engine.
 +    if (argc == 2 && std::strcmp(argv[1], "--version") == 0) {
-+        std::puts("trellis.cpp 0.8.1 (7c600c64)");
++        std::puts("trellis.cpp @TRELLIS_VERSION@ (@TRELLIS_COMMIT@)");
 +        return 0;
 +    }
      // Keep stage progress visible when stdout is redirected to a file or pipe.

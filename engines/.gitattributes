@@ -1,2 +1,4 @@
-# Scripts and patches here run in bash and git apply on Windows too: keep them LF there.
-* text eol=lf
+# The script, patch and notices tool run in bash, git apply and Python on Windows too: keep them LF.
+*.sh text eol=lf
+*.patch text eol=lf
+*.py text eol=lf
