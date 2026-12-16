@@ -1,0 +1,24 @@
+diff --git a/src/trellis_cli_main.cpp b/src/trellis_cli_main.cpp
+index 57ad391..c242652 100644
+--- a/src/trellis_cli_main.cpp
++++ b/src/trellis_cli_main.cpp
+@@ -2,6 +2,7 @@
+ #include "trellis_args.h"
+ #include "trellis_run.h"
+ #include <cstdio>
++#include <cstring>
+ #include <exception>
+ 
+ #if defined(_WIN32)
+@@ -22,6 +23,11 @@ namespace { struct KeepAwake {}; }
+ #endif
+ 
+ int main(int argc, char** argv) {
++    // Genex build: the version its plugin checks before running this engine.
++    if (argc == 2 && std::strcmp(argv[1], "--version") == 0) {
++        std::puts("trellis.cpp @TRELLIS_VERSION@ (@TRELLIS_COMMIT@)");
++        return 0;
++    }
+     // Keep stage progress visible when stdout is redirected to a file or pipe.
+     setvbuf(stdout, nullptr, _IONBF, 0);
+ 
